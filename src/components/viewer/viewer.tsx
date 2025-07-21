@@ -39,6 +39,8 @@ export function Viewer({ modelUrl, lightingConfig }: ViewerProps) {
     // Camera
     const camera = new THREE.PerspectiveCamera(75, currentMount.clientWidth / currentMount.clientHeight, 0.1, 1000);
     camera.position.z = 5;
+    camera.position.y = 2;
+
 
     // Renderer
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -161,9 +163,11 @@ export function Viewer({ modelUrl, lightingConfig }: ViewerProps) {
         const cube = new THREE.Mesh(geometry, material);
         cube.castShadow = true;
         cube.receiveShadow = true;
+        cube.position.y = 1;
         modelGroup.add(cube);
-        camera.position.z = 4;
-        controls.target.set(0,0,0);
+        camera.position.z = 5;
+        camera.position.y = 2;
+        controls.target.set(0,1,0);
         controls.update();
     }
 
@@ -185,14 +189,14 @@ export function Viewer({ modelUrl, lightingConfig }: ViewerProps) {
       });
     }
 
-    // Floor
+    // Reference Grid
+    const gridHelper = new THREE.GridHelper(100, 100);
+    scene.add(gridHelper);
+
+    // Invisible plane to receive shadows
     const floor = new THREE.Mesh(
         new THREE.PlaneGeometry(100, 100),
-        new THREE.MeshStandardMaterial({
-            color: 0xeeeeee,
-            roughness: 0.8,
-            metalness: 0.2
-        })
+        new THREE.ShadowMaterial({ opacity: 0.3 })
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
