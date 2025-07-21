@@ -109,7 +109,7 @@ export function ControlsPanel({ onFileChange, onLightingChange, fileName, modelF
               <p className="mb-2 text-sm text-muted-foreground">
                 <span className="font-semibold">Click to upload</span> or drag and drop
               </p>
-              <p className="text-xs text-muted-foreground">OBJ, STL, GLTF (max. 50MB)</p>
+              <p className="text-xs text-muted-foreground">OBJ, STL, GLTF, GLB (max. 50MB)</p>
             </div>
             <Input id="file-upload" type="file" className="hidden" onChange={handleFileSelect} accept=".obj,.stl,.gltf,.glb" />
           </Label>
