@@ -33,7 +33,41 @@ const SuggestLightingOutputSchema = z.object({
 export type SuggestLightingOutput = z.infer<typeof SuggestLightingOutputSchema>;
 
 export async function suggestLighting(input: SuggestLightingInput): Promise<SuggestLightingOutput> {
-  return suggestLightingFlow(input);
+  // return suggestLightingFlow(input);
+  // MOCK IMPLEMENTATION
+  console.log('Using mock lighting suggestions for input:', input);
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve({
+        lightingSuggestions: [
+          {
+            lightType: 'ambient',
+            color: '#FFFFFF',
+            intensity: 0.5,
+            position: [0, 0, 0],
+            shadows: false,
+            description: 'A soft ambient light to provide basic illumination.',
+          },
+          {
+            lightType: 'directional',
+            color: '#FFFFFF',
+            intensity: 1,
+            position: [5, 5, 5],
+            shadows: true,
+            description: 'A bright key light to create strong highlights and shadows, mimicking sunlight.',
+          },
+          {
+            lightType: 'point',
+            color: '#ffddaa',
+            intensity: 0.8,
+            position: [-5, 3, 2],
+            shadows: false,
+            description: 'A warm fill light to soften shadows and add a pleasant color tone.',
+          },
+        ],
+      });
+    }, 1000); // Simulate network delay
+  });
 }
 
 const prompt = ai.definePrompt({

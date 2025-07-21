@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { Loader2, Cube } from 'lucide-react';
+import { Loader2, Box } from 'lucide-react';
 import type { LightingSuggestion } from '@/types';
 
 interface ViewerProps {
@@ -221,7 +221,7 @@ export function Viewer({ modelUrl, lightingConfig }: ViewerProps) {
       {!modelUrl && !loading && (
          <div className="absolute inset-0 z-10 flex items-center justify-center">
           <div className="flex flex-col items-center gap-4 text-center">
-            <Cube className="h-16 w-16 text-muted-foreground/50" />
+            <Box className="h-16 w-16 text-muted-foreground/50" />
             <h2 className="text-2xl font-semibold">ModelView</h2>
             <p className="max-w-xs text-muted-foreground">Upload a 3D model file using the panel on the left to get started.</p>
           </div>
