@@ -1,0 +1,241 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
+import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { Loader2, Cube } from 'lucide-react';
+import type { LightingSuggestion } from '@/types';
+
+interface ViewerProps {
+  modelUrl: string | null;
+  lightingConfig: LightingSuggestion[] | null;
+}
+
+const lightMap: Record<string, typeof THREE.Light> = {
+  ambient: THREE.AmbientLight,
+  directional: THREE.DirectionalLight,
+  point: THREE.PointLight,
+  spot: THREE.SpotLight,
+  hemisphere: THREE.HemisphereLight,
+};
+
+export function Viewer({ modelUrl, lightingConfig }: ViewerProps) {
+  const mountRef = useRef<HTMLDivElement>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!mountRef.current) return;
+
+    const currentMount = mountRef.current;
+
+    // Scene
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf0f2f5); // Match CSS background
+
+    // Camera
+    const camera = new THREE.PerspectiveCamera(75, currentMount.clientWidth / currentMount.clientHeight, 0.1, 1000);
+    camera.position.z = 5;
+
+    // Renderer
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.shadowMap.enabled = true;
+    currentMount.appendChild(renderer.domElement);
+
+    // Controls
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    // Lighting Group
+    const lightGroup = new THREE.Group();
+    scene.add(lightGroup);
+
+    // Default lighting
+    if (!lightingConfig) {
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+      lightGroup.add(ambientLight);
+      const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+      directionalLight.position.set(5, 5, 5);
+      directionalLight.castShadow = true;
+      lightGroup.add(directionalLight);
+    }
+    
+    // Model Group
+    const modelGroup = new THREE.Group();
+    scene.add(modelGroup);
+
+    // Animation loop
+    const animate = () => {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    // Resize handler
+    const handleResize = () => {
+      if (!currentMount) return;
+      camera.aspect = currentMount.clientWidth / currentMount.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
+    };
+    window.addEventListener('resize', handleResize);
+
+    // Load model
+    if (modelUrl) {
+      setLoading(true);
+      setError(null);
+      const extension = modelUrl.split('.').pop()?.split('?')[0] || '';
+      
+      let loader: OBJLoader | STLLoader | GLTFLoader;
+
+      if (extension === 'obj') loader = new OBJLoader();
+      else if (extension === 'stl') loader = new STLLoader();
+      else if (['gltf', 'glb'].includes(extension)) loader = new GLTFLoader();
+      else {
+          setError(`Unsupported file type: .${extension}`);
+          setLoading(false);
+          return;
+      }
+
+      loader.load(modelUrl, (geometryOrObject) => {
+        let model: THREE.Object3D;
+        if (geometryOrObject instanceof THREE.BufferGeometry) { // STL Loader
+            const material = new THREE.MeshPhongMaterial({ color: 0xaaaaaa, specular: 0x111111, shininess: 200 });
+            model = new THREE.Mesh(geometryOrObject, material);
+        } else if ('scene' in geometryOrObject) { // GLTF Loader
+            model = geometryOrObject.scene;
+        } else { // OBJ Loader
+            model = geometryOrObject;
+        }
+
+        // Clean up previous model
+        while (modelGroup.children.length > 0) {
+            modelGroup.remove(modelGroup.children[0]);
+        }
+
+        // Configure shadows
+        model.traverse(function (child) {
+            if (child instanceof THREE.Mesh) {
+                child.castShadow = true;
+                child.receiveShadow = true;
+            }
+        });
+        
+        modelGroup.add(model);
+        
+        // Center and frame model
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        
+        model.position.x += (model.position.x - center.x);
+        model.position.y += (model.position.y - center.y);
+        model.position.z += (model.position.z - center.z);
+        
+        const maxDim = Math.max(size.x, size.y, size.z);
+        const fov = camera.fov * (Math.PI / 180);
+        let cameraZ = Math.abs(maxDim / 1.4 / Math.tan(fov / 2));
+        
+        camera.position.z = center.z + cameraZ;
+        camera.updateProjectionMatrix();
+
+        controls.target.copy(center);
+        controls.update();
+
+        setLoading(false);
+      }, undefined, (err) => {
+          console.error('An error happened during loading:', err);
+          setError('Failed to load model.');
+          setLoading(false);
+      });
+    }
+
+    // Update lighting
+    if (lightingConfig) {
+      while (lightGroup.children.length) {
+        lightGroup.remove(lightGroup.children[0]);
+      }
+      lightingConfig.forEach(config => {
+        const LightClass = lightMap[config.lightType.toLowerCase()];
+        if (LightClass) {
+          const light = new LightClass(new THREE.Color(config.color), config.intensity);
+          light.position.set(...config.position);
+          if (config.shadows && 'castShadow' in light) {
+            (light as THREE.DirectionalLight).castShadow = true;
+          }
+          lightGroup.add(light);
+        }
+      });
+    }
+
+    // Floor
+    const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(100, 100),
+        new THREE.MeshStandardMaterial({
+            color: 0xeeeeee,
+            roughness: 0.8,
+            metalness: 0.2
+        })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+
+    // Cleanup
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      if (currentMount) {
+        currentMount.removeChild(renderer.domElement);
+      }
+      // Dispose of geometries, materials, textures
+      scene.traverse(object => {
+        if (object instanceof THREE.Mesh) {
+            object.geometry.dispose();
+            if (Array.isArray(object.material)) {
+              object.material.forEach(material => material.dispose());
+            } else {
+              object.material.dispose();
+            }
+        }
+      });
+    };
+  }, [modelUrl, lightingConfig]);
+
+  return (
+    <div className="relative h-full w-full bg-slate-100 dark:bg-slate-900">
+      {loading && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/50 backdrop-blur-sm">
+          <div className="flex flex-col items-center gap-2 rounded-lg bg-card p-6 shadow-lg">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <p className="text-muted-foreground">Loading model...</p>
+          </div>
+        </div>
+      )}
+      {!modelUrl && !loading && (
+         <div className="absolute inset-0 z-10 flex items-center justify-center">
+          <div className="flex flex-col items-center gap-4 text-center">
+            <Cube className="h-16 w-16 text-muted-foreground/50" />
+            <h2 className="text-2xl font-semibold">ModelView</h2>
+            <p className="max-w-xs text-muted-foreground">Upload a 3D model file using the panel on the left to get started.</p>
+          </div>
+        </div>
+      )}
+      {error && (
+         <div className="absolute inset-0 z-10 flex items-center justify-center bg-destructive/10">
+          <div className="text-center text-destructive">
+            <h3 className="text-lg font-semibold">Error</h3>
+            <p>{error}</p>
+          </div>
+        </div>
+      )}
+      <div ref={mountRef} className="h-full w-full" />
+    </div>
+  );
+}
