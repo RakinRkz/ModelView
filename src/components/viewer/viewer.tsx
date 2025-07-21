@@ -154,6 +154,17 @@ export function Viewer({ modelUrl, lightingConfig }: ViewerProps) {
           setError('Failed to load model.');
           setLoading(false);
       });
+    } else {
+        // Create a default cube if no model is loaded
+        const geometry = new THREE.BoxGeometry(2, 2, 2);
+        const material = new THREE.MeshStandardMaterial({ color: 0x4A90E2, roughness: 0.5, metalness: 0.5 });
+        const cube = new THREE.Mesh(geometry, material);
+        cube.castShadow = true;
+        cube.receiveShadow = true;
+        modelGroup.add(cube);
+        camera.position.z = 4;
+        controls.target.set(0,0,0);
+        controls.update();
     }
 
     // Update lighting
@@ -215,15 +226,6 @@ export function Viewer({ modelUrl, lightingConfig }: ViewerProps) {
           <div className="flex flex-col items-center gap-2 rounded-lg bg-card p-6 shadow-lg">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
             <p className="text-muted-foreground">Loading model...</p>
-          </div>
-        </div>
-      )}
-      {!modelUrl && !loading && (
-         <div className="absolute inset-0 z-10 flex items-center justify-center">
-          <div className="flex flex-col items-center gap-4 text-center">
-            <Box className="h-16 w-16 text-muted-foreground/50" />
-            <h2 className="text-2xl font-semibold">ModelView</h2>
-            <p className="max-w-xs text-muted-foreground">Upload a 3D model file using the panel on the left to get started.</p>
           </div>
         </div>
       )}
