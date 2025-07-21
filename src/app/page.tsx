@@ -58,7 +58,7 @@ export default function Home() {
                     <h1 className="text-xl font-semibold">{fileName || '3D Viewer'}</h1>
                 </header>
                 <main className="flex-1 overflow-hidden">
-                    <Viewer modelUrl={modelUrl} lightingConfig={lightingConfig} key={modelUrl} />
+                    <Viewer modelUrl={modelUrl} fileName={fileName} lightingConfig={lightingConfig} key={modelUrl} />
                 </main>
             </SidebarInset>
         </SidebarProvider>

@@ -11,6 +11,7 @@ import type { LightingSuggestion } from '@/types';
 
 interface ViewerProps {
   modelUrl: string | null;
+  fileName: string;
   lightingConfig: LightingSuggestion[] | null;
 }
 
@@ -22,7 +23,7 @@ const lightMap: Record<string, typeof THREE.Light> = {
   hemisphere: THREE.HemisphereLight,
 };
 
-export function Viewer({ modelUrl, lightingConfig }: ViewerProps) {
+export function Viewer({ modelUrl, fileName, lightingConfig }: ViewerProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -89,10 +90,10 @@ export function Viewer({ modelUrl, lightingConfig }: ViewerProps) {
     window.addEventListener('resize', handleResize);
 
     // Load model
-    if (modelUrl) {
+    if (modelUrl && fileName) {
       setLoading(true);
       setError(null);
-      const extension = modelUrl.split('.').pop()?.split('?')[0] || '';
+      const extension = fileName.split('.').pop()?.toLowerCase() || '';
       
       let loader: OBJLoader | STLLoader | GLTFLoader;
 
@@ -221,7 +222,7 @@ export function Viewer({ modelUrl, lightingConfig }: ViewerProps) {
         }
       });
     };
-  }, [modelUrl, lightingConfig]);
+  }, [modelUrl, fileName, lightingConfig]);
 
   return (
     <div className="relative h-full w-full bg-slate-100 dark:bg-slate-900">
