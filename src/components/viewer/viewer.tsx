@@ -13,6 +13,7 @@ interface ViewerProps {
   modelUrl: string | null;
   fileName: string;
   lightingConfig: LightingSuggestion[] | null;
+  onModelLoad: (model: THREE.Object3D) => void;
 }
 
 const lightMap: Record<string, typeof THREE.Light> = {
@@ -23,7 +24,7 @@ const lightMap: Record<string, typeof THREE.Light> = {
   hemisphere: THREE.HemisphereLight,
 };
 
-export function Viewer({ modelUrl, fileName, lightingConfig }: ViewerProps) {
+export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: ViewerProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -131,6 +132,7 @@ export function Viewer({ modelUrl, fileName, lightingConfig }: ViewerProps) {
         });
         
         modelGroup.add(model);
+        onModelLoad(model);
         
         // Center and frame model
         const box = new THREE.Box3().setFromObject(model);
@@ -166,6 +168,7 @@ export function Viewer({ modelUrl, fileName, lightingConfig }: ViewerProps) {
         cube.receiveShadow = true;
         cube.position.y = 1;
         modelGroup.add(cube);
+        onModelLoad(cube);
         camera.position.z = 5;
         camera.position.y = 2;
         controls.target.set(0,1,0);
@@ -222,7 +225,7 @@ export function Viewer({ modelUrl, fileName, lightingConfig }: ViewerProps) {
         }
       });
     };
-  }, [modelUrl, fileName, lightingConfig]);
+  }, [modelUrl, fileName, lightingConfig, onModelLoad]);
 
   return (
     <div className="relative h-full w-full bg-slate-100 dark:bg-slate-900">
