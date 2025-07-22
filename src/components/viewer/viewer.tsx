@@ -127,7 +127,17 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
 
         // Clean up previous model
         while (modelGroup.children.length > 0) {
-            modelGroup.remove(modelGroup.children[0]);
+            const child = modelGroup.children[0];
+            modelGroup.remove(child);
+            // Proper disposal
+            if (child instanceof THREE.Mesh) {
+                child.geometry.dispose();
+                if(Array.isArray(child.material)) {
+                    child.material.forEach(m => m.dispose());
+                } else {
+                    child.material.dispose();
+                }
+            }
         }
 
         // Configure shadows
@@ -185,7 +195,9 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
     // Update lighting
     if (lightingConfig) {
       while (lightGroup.children.length) {
-        lightGroup.remove(lightGroup.children[0]);
+        const light = lightGroup.children[0];
+        lightGroup.remove(light);
+        if(light instanceof THREE.Light) light.dispose();
       }
       lightingConfig.forEach(config => {
         const LightClass = lightMap[config.lightType.toLowerCase()];
