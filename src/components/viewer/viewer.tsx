@@ -30,6 +30,7 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [camera, setCamera] = useState<THREE.PerspectiveCamera | null>(null);
+  const [controls, setControls] = useState<OrbitControls | null>(null);
 
   useEffect(() => {
     if (!mountRef.current) return;
@@ -55,8 +56,9 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
     currentMount.appendChild(renderer.domElement);
 
     // Controls
-    const controls = new OrbitControls(newCamera, renderer.domElement);
-    controls.enableDamping = true;
+    const newControls = new OrbitControls(newCamera, renderer.domElement);
+    newControls.enableDamping = true;
+    setControls(newControls);
 
     // Lighting Group
     const lightGroup = new THREE.Group();
@@ -79,7 +81,7 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
     // Animation loop
     const animate = () => {
       requestAnimationFrame(animate);
-      controls.update();
+      newControls.update();
       renderer.render(scene, newCamera);
     };
     animate();
@@ -153,8 +155,8 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
         newCamera.position.z = center.z + cameraZ;
         newCamera.updateProjectionMatrix();
 
-        controls.target.copy(center);
-        controls.update();
+        newControls.target.copy(center);
+        newControls.update();
 
         setLoading(false);
       }, undefined, (err) => {
@@ -174,8 +176,8 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
         onModelLoad(cube);
         newCamera.position.z = 5;
         newCamera.position.y = 2;
-        controls.target.set(0,1,0);
-        controls.update();
+        newControls.target.set(0,1,0);
+        newControls.update();
     }
 
     // Update lighting
@@ -249,7 +251,7 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
         </div>
       )}
       <div ref={mountRef} className="h-full w-full" />
-      {camera && <ViewGizmo mainCamera={camera} />}
+      {camera && controls && <ViewGizmo mainCamera={camera} controls={controls} />}
     </div>
   );
 }
