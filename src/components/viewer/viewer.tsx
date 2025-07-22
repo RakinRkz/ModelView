@@ -8,6 +8,7 @@ import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Loader2, Box } from 'lucide-react';
 import type { LightingSuggestion } from '@/types';
+import { ViewGizmo } from './view-gizmo';
 
 interface ViewerProps {
   modelUrl: string | null;
@@ -28,6 +29,7 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
   const mountRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [camera, setCamera] = useState<THREE.PerspectiveCamera | null>(null);
 
   useEffect(() => {
     if (!mountRef.current) return;
@@ -39,9 +41,10 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
     scene.background = new THREE.Color(0xf0f2f5); // Match CSS background
 
     // Camera
-    const camera = new THREE.PerspectiveCamera(75, currentMount.clientWidth / currentMount.clientHeight, 0.1, 1000);
-    camera.position.z = 5;
-    camera.position.y = 2;
+    const newCamera = new THREE.PerspectiveCamera(75, currentMount.clientWidth / currentMount.clientHeight, 0.1, 1000);
+    newCamera.position.z = 5;
+    newCamera.position.y = 2;
+    setCamera(newCamera);
 
 
     // Renderer
@@ -52,7 +55,7 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
     currentMount.appendChild(renderer.domElement);
 
     // Controls
-    const controls = new OrbitControls(camera, renderer.domElement);
+    const controls = new OrbitControls(newCamera, renderer.domElement);
     controls.enableDamping = true;
 
     // Lighting Group
@@ -77,15 +80,15 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
     const animate = () => {
       requestAnimationFrame(animate);
       controls.update();
-      renderer.render(scene, camera);
+      renderer.render(scene, newCamera);
     };
     animate();
 
     // Resize handler
     const handleResize = () => {
       if (!currentMount) return;
-      camera.aspect = currentMount.clientWidth / currentMount.clientHeight;
-      camera.updateProjectionMatrix();
+      newCamera.aspect = currentMount.clientWidth / currentMount.clientHeight;
+      newCamera.updateProjectionMatrix();
       renderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
     };
     window.addEventListener('resize', handleResize);
@@ -144,11 +147,11 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
         model.position.z += (model.position.z - center.z);
         
         const maxDim = Math.max(size.x, size.y, size.z);
-        const fov = camera.fov * (Math.PI / 180);
+        const fov = newCamera.fov * (Math.PI / 180);
         let cameraZ = Math.abs(maxDim / 1.4 / Math.tan(fov / 2));
         
-        camera.position.z = center.z + cameraZ;
-        camera.updateProjectionMatrix();
+        newCamera.position.z = center.z + cameraZ;
+        newCamera.updateProjectionMatrix();
 
         controls.target.copy(center);
         controls.update();
@@ -169,8 +172,8 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
         cube.position.y = 1;
         modelGroup.add(cube);
         onModelLoad(cube);
-        camera.position.z = 5;
-        camera.position.y = 2;
+        newCamera.position.z = 5;
+        newCamera.position.y = 2;
         controls.target.set(0,1,0);
         controls.update();
     }
@@ -246,6 +249,7 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
         </div>
       )}
       <div ref={mountRef} className="h-full w-full" />
+      {camera && <ViewGizmo mainCamera={camera} />}
     </div>
   );
 }
