@@ -7,9 +7,10 @@ import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js
 interface ViewGizmoProps {
   mainCamera: THREE.Camera;
   controls: OrbitControls;
+  renderer: THREE.WebGLRenderer;
 }
 
-export function ViewGizmo({ mainCamera, controls }: ViewGizmoProps) {
+export function ViewGizmo({ mainCamera, controls, renderer }: ViewGizmoProps) {
   const gizmoRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -24,13 +25,16 @@ export function ViewGizmo({ mainCamera, controls }: ViewGizmoProps) {
     const gizmoCamera = new THREE.PerspectiveCamera(75, 1, 0.1, 100);
     gizmoCamera.position.z = 2;
 
-    // Gizmo renderer
+    // Gizmo renderer for the gizmo itself
     const gizmoRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
     gizmoRenderer.setSize(100, 100);
     gizmoRenderer.setPixelRatio(window.devicePixelRatio);
+    gizmoRenderer.domElement.style.position = 'absolute';
+    gizmoRenderer.domElement.style.bottom = '0';
+    gizmoRenderer.domElement.style.right = '0';
     currentGizmoMount.appendChild(gizmoRenderer.domElement);
 
-    const createAxisLabel = (text: string, color: number) => {
+    const createAxisLabel = (text: string, color: string, bgColor: string) => {
         const canvas = document.createElement('canvas');
         const context = canvas.getContext('2d');
         if (!context) return new THREE.CanvasTexture(canvas);
@@ -38,11 +42,11 @@ export function ViewGizmo({ mainCamera, controls }: ViewGizmoProps) {
         canvas.width = 128;
         canvas.height = 128;
         
-        context.fillStyle = '#444';
+        context.fillStyle = bgColor;
         context.fillRect(0, 0, canvas.width, canvas.height);
         
         context.font = 'bold 60px Arial';
-        context.fillStyle = `rgb(${color >> 16 & 255}, ${color >> 8 & 255}, ${color & 255})`;
+        context.fillStyle = color;
         context.textAlign = 'center';
         context.textBaseline = 'middle';
         context.fillText(text, canvas.width / 2, canvas.height / 2);
@@ -51,12 +55,12 @@ export function ViewGizmo({ mainCamera, controls }: ViewGizmoProps) {
     }
     
     const materials = [
-        new THREE.MeshBasicMaterial({ map: createAxisLabel('+X', 0xff0000) }), // right
-        new THREE.MeshBasicMaterial({ map: createAxisLabel('-X', 0xff0000) }), // left
-        new THREE.MeshBasicMaterial({ map: createAxisLabel('+Y', 0x00ff00) }), // top
-        new THREE.MeshBasicMaterial({ map: createAxisLabel('-Y', 0x00ff00) }), // bottom
-        new THREE.MeshBasicMaterial({ map: createAxisLabel('+Z', 0x0000ff) }), // front
-        new THREE.MeshBasicMaterial({ map: createAxisLabel('-Z', 0x0000ff) }), // back
+        new THREE.MeshBasicMaterial({ map: createAxisLabel('+X', '#ffffff', '#ff3d3d') }), // right
+        new THREE.MeshBasicMaterial({ map: createAxisLabel('-X', '#ffffff', '#ff3d3d') }), // left
+        new THREE.MeshBasicMaterial({ map: createAxisLabel('+Y', '#ffffff', '#3dff3d') }), // top
+        new THREE.MeshBasicMaterial({ map: createAxisLabel('-Y', '#ffffff', '#3dff3d') }), // bottom
+        new THREE.MeshBasicMaterial({ map: createAxisLabel('+Z', '#ffffff', '#3d3dff') }), // front
+        new THREE.MeshBasicMaterial({ map: createAxisLabel('-Z', '#ffffff', '#3d3dff') }), // back
     ];
     
     const gizmoCube = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), materials);
@@ -66,9 +70,9 @@ export function ViewGizmo({ mainCamera, controls }: ViewGizmoProps) {
     const mouse = new THREE.Vector2();
 
     const onClick = (event: MouseEvent) => {
-        if (!gizmoRef.current) return;
+        if (!gizmoRenderer.domElement) return;
 
-        const rect = gizmoRef.current.getBoundingClientRect();
+        const rect = gizmoRenderer.domElement.getBoundingClientRect();
         mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
         mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
 
@@ -84,36 +88,31 @@ export function ViewGizmo({ mainCamera, controls }: ViewGizmoProps) {
             
             const newCameraPos = controls.target.clone().add(normal.multiplyScalar(distance));
             
-            // Set new position and update controls
             mainCamera.position.copy(newCameraPos);
             controls.update();
         }
     };
-    currentGizmoMount.addEventListener('click', onClick);
+    gizmoRenderer.domElement.addEventListener('click', onClick);
 
-    let animationFrameId: number;
-    const animateGizmo = () => {
-        animationFrameId = requestAnimationFrame(animateGizmo);
-        
-        const mainCameraQuaternion = new THREE.Quaternion();
-        mainCamera.getWorldQuaternion(mainCameraQuaternion);
-        gizmoCamera.quaternion.copy(mainCameraQuaternion);
-        
-        gizmoRenderer.render(gizmoScene, gizmoCamera);
-    };
-    animateGizmo();
+    const originalRender = renderer.render.bind(renderer);
+    renderer.render = (scene, camera) => {
+      originalRender(scene, camera);
+      gizmoCamera.quaternion.copy(camera.quaternion);
+      gizmoRenderer.render(gizmoScene, gizmoCamera);
+    }
 
     return () => {
-      cancelAnimationFrame(animationFrameId);
-      if (currentGizmoMount) {
-        currentGizmoMount.removeEventListener('click', onClick);
+      if (gizmoRenderer.domElement && currentGizmoMount.contains(gizmoRenderer.domElement)) {
+        gizmoRenderer.domElement.removeEventListener('click', onClick);
         currentGizmoMount.removeChild(gizmoRenderer.domElement);
       }
       gizmoRenderer.dispose();
+      materials.forEach(m => m.map?.dispose());
       materials.forEach(m => m.dispose());
       gizmoCube.geometry.dispose();
+      renderer.render = originalRender;
     };
-  }, [mainCamera, controls]);
+  }, [mainCamera, controls, renderer]);
 
   return <div ref={gizmoRef} className="absolute bottom-4 right-4 z-20 h-[100px] w-[100px] cursor-pointer" />;
 }

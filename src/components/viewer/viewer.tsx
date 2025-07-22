@@ -31,6 +31,7 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
   const [error, setError] = useState<string | null>(null);
   const [camera, setCamera] = useState<THREE.PerspectiveCamera | null>(null);
   const [controls, setControls] = useState<OrbitControls | null>(null);
+  const [renderer, setRenderer] = useState<THREE.WebGLRenderer | null>(null);
 
   useEffect(() => {
     if (!mountRef.current) return;
@@ -49,14 +50,15 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
 
 
     // Renderer
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
-    renderer.setPixelRatio(window.devicePixelRatio);
-    renderer.shadowMap.enabled = true;
-    currentMount.appendChild(renderer.domElement);
+    const newRenderer = new THREE.WebGLRenderer({ antialias: true });
+    newRenderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
+    newRenderer.setPixelRatio(window.devicePixelRatio);
+    newRenderer.shadowMap.enabled = true;
+    currentMount.appendChild(newRenderer.domElement);
+    setRenderer(newRenderer);
 
     // Controls
-    const newControls = new OrbitControls(newCamera, renderer.domElement);
+    const newControls = new OrbitControls(newCamera, newRenderer.domElement);
     newControls.enableDamping = true;
     setControls(newControls);
 
@@ -82,7 +84,7 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
     const animate = () => {
       requestAnimationFrame(animate);
       newControls.update();
-      renderer.render(scene, newCamera);
+      newRenderer.render(scene, newCamera);
     };
     animate();
 
@@ -91,7 +93,7 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
       if (!currentMount) return;
       newCamera.aspect = currentMount.clientWidth / currentMount.clientHeight;
       newCamera.updateProjectionMatrix();
-      renderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
+      newRenderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
     };
     window.addEventListener('resize', handleResize);
 
@@ -215,8 +217,8 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
     // Cleanup
     return () => {
       window.removeEventListener('resize', handleResize);
-      if (currentMount) {
-        currentMount.removeChild(renderer.domElement);
+      if (currentMount && newRenderer.domElement && currentMount.contains(newRenderer.domElement)) {
+        currentMount.removeChild(newRenderer.domElement);
       }
       // Dispose of geometries, materials, textures
       scene.traverse(object => {
@@ -224,11 +226,12 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
             object.geometry.dispose();
             if (Array.isArray(object.material)) {
               object.material.forEach(material => material.dispose());
-            } else {
+            } else if (object.material) {
               object.material.dispose();
             }
         }
       });
+      newRenderer.dispose();
     };
   }, [modelUrl, fileName, lightingConfig, onModelLoad]);
 
@@ -251,7 +254,7 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
         </div>
       )}
       <div ref={mountRef} className="h-full w-full" />
-      {camera && controls && <ViewGizmo mainCamera={camera} controls={controls} />}
+      {camera && controls && renderer && <ViewGizmo mainCamera={camera} controls={controls} renderer={renderer} />}
     </div>
   );
 }
