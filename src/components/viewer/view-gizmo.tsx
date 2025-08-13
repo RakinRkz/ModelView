@@ -87,17 +87,20 @@ export function ViewGizmo({ mainCamera, controls, renderer }: ViewGizmoProps) {
     const raycaster = new THREE.Raycaster();
     const mouse = new THREE.Vector2();
     let isDragging = false;
-    const previousMousePosition = new THREE.Vector2();
+    const previousMousePosition = { x: 0, y: 0 };
     
     const onMouseDown = (event: MouseEvent) => {
         event.preventDefault();
         isDragging = true;
-        previousMousePosition.set(event.clientX, event.clientY);
+        previousMousePosition.x = event.clientX;
+        previousMousePosition.y = event.clientY;
     };
 
     const onMouseUp = (event: MouseEvent) => {
-        if (!isDragging) return;
+        const wasDragging = isDragging;
         isDragging = false;
+
+        if (!wasDragging) return;
 
         const deltaX = Math.abs(event.clientX - previousMousePosition.x);
         const deltaY = Math.abs(event.clientY - previousMousePosition.y);
@@ -159,29 +162,26 @@ export function ViewGizmo({ mainCamera, controls, renderer }: ViewGizmoProps) {
         const deltaX = event.clientX - previousMousePosition.x;
         const deltaY = event.clientY - previousMousePosition.y;
 
-        const rotationSpeed = 0.005;
-        const cameraUp = mainCamera.up.clone();
-        const cameraRight = new THREE.Vector3().crossVectors(mainCamera.up, mainCamera.position.clone().sub(controls.target).normalize()).normalize();
+        const rotationSpeed = 2;
+        const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+        euler.setFromQuaternion(mainCamera.quaternion);
         
-        const deltaRotationQuaternion = new THREE.Quaternion()
-            .setFromAxisAngle(cameraUp, deltaX * rotationSpeed)
-            .multiply(new THREE.Quaternion().setFromAxisAngle(cameraRight, deltaY * rotationSpeed));
+        euler.y -= deltaX * (rotationSpeed / gizmoRenderer.domElement.clientHeight);
+        euler.x -= deltaY * (rotationSpeed / gizmoRenderer.domElement.clientHeight);
+        
+        euler.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, euler.x));
 
-        mainCamera.position.sub(controls.target);
-        mainCamera.position.applyQuaternion(deltaRotationQuaternion);
-        mainCamera.position.add(controls.target);
+        mainCamera.quaternion.setFromEuler(euler);
 
-        mainCamera.up.applyQuaternion(deltaRotationQuaternion);
+        previousMousePosition.x = event.clientX;
+        previousMousePosition.y = event.clientY;
 
-        mainCamera.lookAt(controls.target);
         controls.update();
-
-        previousMousePosition.set(event.clientX, event.clientY);
     };
 
     gizmoRenderer.domElement.addEventListener('mousedown', onMouseDown);
-    gizmoRenderer.domElement.addEventListener('mouseup', onMouseUp);
-    gizmoRenderer.domElement.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    window.addEventListener('mousemove', onMouseMove);
     
     // Integrate into main render loop
     const originalRender = renderer.render.bind(renderer);
@@ -202,12 +202,14 @@ export function ViewGizmo({ mainCamera, controls, renderer }: ViewGizmoProps) {
     return () => {
         if (gizmoRenderer.domElement) {
             gizmoRenderer.domElement.removeEventListener('mousedown', onMouseDown);
-            gizmoRenderer.domElement.removeEventListener('mouseup', onMouseUp);
-            gizmoRenderer.domElement.removeEventListener('mousemove', onMouseMove);
-            if (currentGizmoMount.contains(gizmoRenderer.domElement)) {
-                currentGizmoMount.removeChild(gizmoRenderer.domElement);
-            }
         }
+        window.removeEventListener('mouseup', onMouseUp);
+        window.removeEventListener('mousemove', onMouseMove);
+
+        if (currentGizmoMount && gizmoRenderer.domElement && currentGizmoMount.contains(gizmoRenderer.domElement)) {
+            currentGizmoMount.removeChild(gizmoRenderer.domElement);
+        }
+
         gizmoRenderer.dispose();
         // Dispose geometries, materials, textures
         gizmoScene.traverse(object => {
@@ -219,7 +221,7 @@ export function ViewGizmo({ mainCamera, controls, renderer }: ViewGizmoProps) {
                         material.dispose();
                     });
                 } else if (object.material) {
-                    if (object.material.map) object.material.map.dispose();
+                    if (object.material?.map) object.material.map.dispose();
                     object.material.dispose();
                 }
             }
