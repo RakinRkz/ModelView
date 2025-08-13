@@ -91,6 +91,7 @@ export function ViewGizmo({ mainCamera, controls, renderer }: ViewGizmoProps) {
     
     const onMouseDown = (event: MouseEvent) => {
         event.preventDefault();
+        event.stopPropagation();
         isDragging = true;
         previousMousePosition.x = event.clientX;
         previousMousePosition.y = event.clientY;
@@ -99,8 +100,11 @@ export function ViewGizmo({ mainCamera, controls, renderer }: ViewGizmoProps) {
     const onMouseUp = (event: MouseEvent) => {
         const wasDragging = isDragging;
         isDragging = false;
-
-        if (!wasDragging) return;
+        
+        // This prevents OrbitControls from continuing its momentum
+        if(wasDragging) {
+            event.stopPropagation();
+        }
 
         const deltaX = Math.abs(event.clientX - previousMousePosition.x);
         const deltaY = Math.abs(event.clientY - previousMousePosition.y);
@@ -158,43 +162,45 @@ export function ViewGizmo({ mainCamera, controls, renderer }: ViewGizmoProps) {
     const onMouseMove = (event: MouseEvent) => {
         if (!isDragging) return;
         event.preventDefault();
-
+        event.stopPropagation();
+    
         const deltaX = event.clientX - previousMousePosition.x;
         const deltaY = event.clientY - previousMousePosition.y;
-
-        const rotationSpeed = 2;
-        const euler = new THREE.Euler(0, 0, 0, 'YXZ');
-        euler.setFromQuaternion(mainCamera.quaternion);
-        
-        euler.y -= deltaX * (rotationSpeed / gizmoRenderer.domElement.clientHeight);
-        euler.x -= deltaY * (rotationSpeed / gizmoRenderer.domElement.clientHeight);
-        
-        euler.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, euler.x));
-
-        mainCamera.quaternion.setFromEuler(euler);
-
+    
+        const rotationSpeed = 4 * Math.PI;
+    
+        const offset = mainCamera.position.clone().sub(controls.target);
+        const spherical = new THREE.Spherical().setFromVector3(offset);
+    
+        // Apply deltas to spherical coordinates
+        spherical.theta -= (deltaX / gizmoRenderer.domElement.clientWidth) * rotationSpeed;
+        spherical.phi -= (deltaY / gizmoRenderer.domElement.clientHeight) * rotationSpeed;
+    
+        // Clamp phi to avoid flipping
+        spherical.phi = Math.max(0.01, Math.min(Math.PI - 0.01, spherical.phi));
+    
+        // Convert back to cartesian and update camera position
+        offset.setFromSpherical(spherical);
+        mainCamera.position.copy(controls.target).add(offset);
+    
+        mainCamera.lookAt(controls.target);
+    
         previousMousePosition.x = event.clientX;
         previousMousePosition.y = event.clientY;
-
+    
         controls.update();
     };
 
+
     gizmoRenderer.domElement.addEventListener('mousedown', onMouseDown);
-    window.addEventListener('mouseup', onMouseUp);
+    gizmoRenderer.domElement.addEventListener('mouseup', onMouseUp);
     window.addEventListener('mousemove', onMouseMove);
     
     // Integrate into main render loop
     const originalRender = renderer.render.bind(renderer);
     renderer.render = (scene, camera) => {
       originalRender(scene, camera);
-      const targetRotation = new THREE.Quaternion();
-      camera.getWorldQuaternion(targetRotation);
-      
-      // We want the gizmo to have the opposite rotation of the camera
-      // so it appears fixed in space from the user's perspective.
-      // And we also apply an offset rotation to make axes point correctly.
       gizmoCamera.quaternion.copy(camera.quaternion).invert();
-      
       gizmoRenderer.render(gizmoScene, gizmoCamera);
     }
     
@@ -202,8 +208,8 @@ export function ViewGizmo({ mainCamera, controls, renderer }: ViewGizmoProps) {
     return () => {
         if (gizmoRenderer.domElement) {
             gizmoRenderer.domElement.removeEventListener('mousedown', onMouseDown);
+            gizmoRenderer.domElement.removeEventListener('mouseup', onMouseUp);
         }
-        window.removeEventListener('mouseup', onMouseUp);
         window.removeEventListener('mousemove', onMouseMove);
 
         if (currentGizmoMount && gizmoRenderer.domElement && currentGizmoMount.contains(gizmoRenderer.domElement)) {
