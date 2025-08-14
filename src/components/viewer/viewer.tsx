@@ -8,6 +8,7 @@ import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Loader2 } from 'lucide-react';
 import type { LightingSuggestion } from '@/types';
+import { ViewGizmo } from './view-gizmo';
 
 interface ViewerProps {
   modelUrl: string | null;
@@ -28,6 +29,13 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
   const mountRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  
+  // Store three.js objects in state to pass to gizmo
+  const [threeObjects, setThreeObjects] = useState<{
+    renderer: THREE.WebGLRenderer;
+    camera: THREE.PerspectiveCamera;
+    controls: OrbitControls;
+  } | null>(null);
 
   useEffect(() => {
     if (!mountRef.current) return;
@@ -54,6 +62,9 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
     // Controls
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
+
+    // Set objects for gizmo
+    setThreeObjects({ renderer, camera, controls });
 
     // Lighting Group
     const lightGroup = new THREE.Group();
@@ -244,6 +255,7 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
       if (currentMount && renderer.domElement && currentMount.contains(renderer.domElement)) {
         currentMount.removeChild(renderer.domElement);
       }
+      setThreeObjects(null);
       // Dispose of geometries, materials, textures
       scene.traverse(object => {
         if (object instanceof THREE.Mesh) {
@@ -278,6 +290,14 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
         </div>
       )}
       <div ref={mountRef} className="h-full w-full" />
+      {threeObjects && mountRef.current && (
+        <ViewGizmo 
+          renderer={threeObjects.renderer}
+          mainCamera={threeObjects.camera}
+          controls={threeObjects.controls}
+          container={mountRef.current}
+        />
+      )}
     </div>
   );
 }
