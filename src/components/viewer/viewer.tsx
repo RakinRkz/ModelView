@@ -162,24 +162,28 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
         modelGroup.add(model);
         onModelLoad(model);
         
-        // Center and frame model
+        // --- START: Auto-framing logic ---
         const box = new THREE.Box3().setFromObject(model);
         const size = box.getSize(new THREE.Vector3());
         const center = box.getCenter(new THREE.Vector3());
-        
-        model.position.x += (model.position.x - center.x);
-        model.position.y += (model.position.y - center.y);
-        model.position.z += (model.position.z - center.z);
+
+        model.position.sub(center); // Recenter model at origin
         
         const maxDim = Math.max(size.x, size.y, size.z);
         const fov = camera.fov * (Math.PI / 180);
-        let cameraZ = Math.abs(maxDim / 1.4 / Math.tan(fov / 2));
+        let cameraZ = Math.abs(maxDim / 2 / Math.tan(fov / 2));
         
-        camera.position.z = center.z + cameraZ;
-        camera.updateProjectionMatrix();
+        // Add a little padding
+        cameraZ *= 1.5; 
+        
+        camera.position.set(0, 0, cameraZ);
 
-        controls.target.copy(center);
+        // Look at the center of the model
+        controls.target.set(0, 0, 0);
+        
         controls.update();
+        camera.updateProjectionMatrix();
+        // --- END: Auto-framing logic ---
 
         setLoading(false);
       }, undefined, (err) => {
