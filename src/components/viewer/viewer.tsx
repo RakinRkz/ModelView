@@ -74,18 +74,10 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
     scene.add(modelGroup);
     
     // Adaptive Grid
-    const gridGroup = new THREE.Group();
-    scene.add(gridGroup);
-    const grid1 = new THREE.GridHelper(100, 100, 0x888888, 0xdddddd);
-    const grid10 = new THREE.GridHelper(100, 10, 0x888888, 0xdddddd);
-    const grid100 = new THREE.GridHelper(1000, 10, 0x888888, 0xdddddd);
-    grid1.material.transparent = true;
-    grid10.material.transparent = true;
-    grid100.material.transparent = true;
-    grid10.scale.set(10, 10, 10);
-    grid100.scale.set(100, 100, 100);
-
-    gridGroup.add(grid1, grid10, grid100);
+    const grid = new THREE.GridHelper(100, 100, 0x888888, 0xdddddd);
+    grid.material.transparent = true;
+    grid.material.opacity = 0.5;
+    scene.add(grid);
 
 
     // Animation loop
@@ -94,25 +86,14 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
       controls.update();
       
       const dist = camera.position.distanceTo(controls.target);
-      const fadeStart = 0.5;
-      const fadeEnd = 1.0;
-
-      const scale1 = 1;
-      const scale10 = 10;
-      const scale100 = 100;
+      const scale = Math.pow(10, Math.floor(Math.log10(dist)));
+      grid.scale.set(scale, scale, scale);
       
-      const opacity1 = 1.0 - THREE.MathUtils.smoothstep(dist, scale10 * fadeStart, scale10 * fadeEnd);
-      (grid1.material as THREE.Material).opacity = opacity1;
-      grid1.visible = opacity1 > 0;
-
-      const opacity10 = THREE.MathUtils.smoothstep(dist, scale10 * fadeStart, scale10 * fadeEnd) * (1.0 - THREE.MathUtils.smoothstep(dist, scale100 * fadeStart, scale100 * fadeEnd));
-      (grid10.material as THREE.Material).opacity = opacity10;
-      grid10.visible = opacity10 > 0;
-      
-      const opacity100 = THREE.MathUtils.smoothstep(dist, scale100 * fadeStart, scale100 * fadeEnd);
-      (grid100.material as THREE.Material).opacity = opacity100;
-      grid100.visible = opacity100 > 0;
-
+      const gridCenter = controls.target.clone();
+      gridCenter.x = Math.round(gridCenter.x / scale) * scale;
+      gridCenter.y = 0; // Keep grid on the ground plane
+      gridCenter.z = Math.round(gridCenter.z / scale) * scale;
+      grid.position.copy(gridCenter);
 
       renderer.render(scene, camera);
     };
