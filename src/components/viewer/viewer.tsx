@@ -21,7 +21,6 @@ export function Viewer({ modelUrl, fileName, onModelLoad }: ViewerProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
-  // Store three.js objects in state to pass to gizmo
   const [threeObjects, setThreeObjects] = useState<{
     renderer: THREE.WebGLRenderer;
     camera: THREE.PerspectiveCamera;
@@ -33,35 +32,28 @@ export function Viewer({ modelUrl, fileName, onModelLoad }: ViewerProps) {
 
     const currentMount = mountRef.current;
 
-    // Scene
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xf0f2f5); // Match CSS background
+    scene.background = new THREE.Color(0xf0f2f5);
 
-    // Camera
     const camera = new THREE.PerspectiveCamera(75, currentMount.clientWidth / currentMount.clientHeight, 0.1, 10000);
     camera.position.z = 5;
     camera.position.y = 2;
 
 
-    // Renderer
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
     renderer.setPixelRatio(window.devicePixelRatio);
     renderer.shadowMap.enabled = true;
     currentMount.appendChild(renderer.domElement);
 
-    // Controls
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
 
-    // Set objects for gizmo
     setThreeObjects({ renderer, camera, controls });
 
-    // Lighting Group
     const lightGroup = new THREE.Group();
     scene.add(lightGroup);
 
-    // Default lighting
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
     lightGroup.add(ambientLight);
     const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
@@ -69,18 +61,15 @@ export function Viewer({ modelUrl, fileName, onModelLoad }: ViewerProps) {
     directionalLight.castShadow = true;
     lightGroup.add(directionalLight);
     
-    // Model Group
     const modelGroup = new THREE.Group();
     scene.add(modelGroup);
     
-    // Adaptive Grid
     const grid = new THREE.GridHelper(100, 100, 0x888888, 0xdddddd);
     grid.material.transparent = true;
     grid.material.opacity = 0.5;
     scene.add(grid);
 
 
-    // Animation loop
     const animate = () => {
       requestAnimationFrame(animate);
       controls.update();
@@ -91,18 +80,16 @@ export function Viewer({ modelUrl, fileName, onModelLoad }: ViewerProps) {
       
       const gridCenter = controls.target.clone();
       gridCenter.x = Math.round(gridCenter.x / scale) * scale;
-      gridCenter.y = 0; // Keep grid on the ground plane
+      gridCenter.y = 0;
       gridCenter.z = Math.round(gridCenter.z / scale) * scale;
       grid.position.copy(gridCenter);
 
       renderer.render(scene, camera);
 
-      // Render gizmo on top
       gizmoRef.current?.renderGizmo();
     };
     animate();
 
-    // Resize handler
     const handleResize = () => {
       if (!currentMount) return;
       camera.aspect = currentMount.clientWidth / currentMount.clientHeight;
@@ -111,7 +98,6 @@ export function Viewer({ modelUrl, fileName, onModelLoad }: ViewerProps) {
     };
     window.addEventListener('resize', handleResize);
 
-    // Load model
     if (modelUrl && fileName) {
       setLoading(true);
       setError(null);
@@ -130,20 +116,18 @@ export function Viewer({ modelUrl, fileName, onModelLoad }: ViewerProps) {
 
       loader.load(modelUrl, (geometryOrObject) => {
         let model: THREE.Object3D;
-        if (geometryOrObject instanceof THREE.BufferGeometry) { // STL Loader
+        if (geometryOrObject instanceof THREE.BufferGeometry) { 
             const material = new THREE.MeshPhongMaterial({ color: 0xaaaaaa, specular: 0x111111, shininess: 200 });
             model = new THREE.Mesh(geometryOrObject, material);
-        } else if ('scene' in geometryOrObject) { // GLTF Loader
+        } else if ('scene' in geometryOrObject) { 
             model = geometryOrObject.scene;
-        } else { // OBJ Loader
+        } else { 
             model = geometryOrObject;
         }
 
-        // Clean up previous model
         while (modelGroup.children.length > 0) {
             const child = modelGroup.children[0];
             modelGroup.remove(child);
-            // Proper disposal
             if (child instanceof THREE.Mesh) {
                 child.geometry.dispose();
                 if(Array.isArray(child.material)) {
@@ -154,7 +138,6 @@ export function Viewer({ modelUrl, fileName, onModelLoad }: ViewerProps) {
             }
         }
 
-        // Configure shadows
         model.traverse(function (child) {
             if (child instanceof THREE.Mesh) {
                 child.castShadow = true;
@@ -165,28 +148,25 @@ export function Viewer({ modelUrl, fileName, onModelLoad }: ViewerProps) {
         modelGroup.add(model);
         onModelLoad(model);
         
-        // --- START: Auto-framing logic ---
         const box = new THREE.Box3().setFromObject(model);
         const size = box.getSize(new THREE.Vector3());
         const center = box.getCenter(new THREE.Vector3());
 
-        model.position.sub(center); // Recenter model at origin
+        model.position.sub(center); 
         
         const maxDim = Math.max(size.x, size.y, size.z);
         const fov = camera.fov * (Math.PI / 180);
         let cameraZ = Math.abs(maxDim / 2 / Math.tan(fov / 2));
         
-        // Add a little padding
         cameraZ *= 1.5; 
         
-        camera.position.set(0, 0, cameraZ);
+        const camDir = new THREE.Vector3(0.577, 0.577, 0.577).normalize();
+        camera.position.copy(camDir.multiplyScalar(cameraZ));
 
-        // Look at the center of the model
         controls.target.set(0, 0, 0);
         
         controls.update();
         camera.updateProjectionMatrix();
-        // --- END: Auto-framing logic ---
 
         setLoading(false);
       }, undefined, (err) => {
@@ -195,7 +175,6 @@ export function Viewer({ modelUrl, fileName, onModelLoad }: ViewerProps) {
           setLoading(false);
       });
     } else {
-        // Create a default cube if no model is loaded
         const geometry = new THREE.BoxGeometry(2, 2, 2);
         const material = new THREE.MeshStandardMaterial({ color: 0x4A90E2, roughness: 0.5, metalness: 0.5 });
         const cube = new THREE.Mesh(geometry, material);
@@ -210,31 +189,32 @@ export function Viewer({ modelUrl, fileName, onModelLoad }: ViewerProps) {
         controls.update();
     }
 
-    // Invisible plane to receive shadows
     const floor = new THREE.Mesh(
         new THREE.PlaneGeometry(10000, 10000),
         new THREE.ShadowMaterial({ opacity: 0.3 })
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
-    floor.position.y = -0.01; // Avoid z-fighting with grid
+    floor.position.y = -0.01;
     scene.add(floor);
 
 
-    // Cleanup
     return () => {
       window.removeEventListener('resize', handleResize);
       if (currentMount && renderer.domElement && currentMount.contains(renderer.domElement)) {
         currentMount.removeChild(renderer.domElement);
       }
       setThreeObjects(null);
-      // Dispose of geometries, materials, textures
       scene.traverse(object => {
         if (object instanceof THREE.Mesh) {
             object.geometry.dispose();
             if (Array.isArray(object.material)) {
-              object.material.forEach(material => material.dispose());
+              object.material.forEach(material => {
+                if (material.map) material.map.dispose();
+                material.dispose()
+              });
             } else if (object.material) {
+              if (object.material.map) object.material.map.dispose();
               object.material.dispose();
             }
         }

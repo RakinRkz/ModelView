@@ -19,10 +19,37 @@ export interface ViewGizmoRef {
 const GIZMO_SIZE = 128;
 const CUBE_SIZE = 40;
 const AXIS_COLORS = {
-  x: 0xff0000, // Red
-  y: 0x00ff00, // Green
-  z: 0x0000ff, // Blue
+  x: '#ff3636',
+  y: '#36ff36',
+  z: '#3636ff',
 };
+
+// Helper function to create a texture with text
+const createLabelTexture = (text: string, color: string, textColor = '#ffffff') => {
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext('2d');
+    
+    if (!context) {
+        throw new Error("Failed to get 2D context");
+    }
+
+    // Background
+    context.fillStyle = color;
+    context.fillRect(0, 0, size, size);
+
+    // Text
+    context.fillStyle = textColor;
+    context.font = `bold ${size / 2}px Arial`;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(text, size / 2, size / 2);
+
+    return new THREE.CanvasTexture(canvas);
+};
+
 
 export const ViewGizmo = forwardRef<ViewGizmoRef, ViewGizmoProps>(
   ({ renderer, mainCamera, controls, container }, ref) => {
@@ -38,16 +65,16 @@ export const ViewGizmo = forwardRef<ViewGizmoRef, ViewGizmoProps>(
     useImperativeHandle(ref, () => ({
         renderGizmo: () => {
             if (!gizmoRef.current) return;
-            const { scene: gizmoScene, camera: gizmoCamera, cube } = gizmoRef.current;
+            const { scene: gizmoScene, camera: gizmoCamera } = gizmoRef.current;
     
             // Sync gizmo rotation with main camera
-            cube.quaternion.copy(mainCamera.quaternion).invert();
+            gizmoScene.quaternion.copy(mainCamera.quaternion).invert();
     
             const { width, height } = renderer.getSize(new THREE.Vector2());
     
             // Render gizmo on top right
             renderer.autoClear = false;
-            renderer.clearDepth(); // Clear depth buffer
+            renderer.clearDepth();
             renderer.setScissorTest(true);
             renderer.setScissor(width - GIZMO_SIZE, height - GIZMO_SIZE, GIZMO_SIZE, GIZMO_SIZE);
             renderer.setViewport(width - GIZMO_SIZE, height - GIZMO_SIZE, GIZMO_SIZE, GIZMO_SIZE);
@@ -55,45 +82,36 @@ export const ViewGizmo = forwardRef<ViewGizmoRef, ViewGizmoProps>(
             renderer.render(gizmoScene, gizmoCamera);
             
             renderer.setScissorTest(false);
-            renderer.setViewport(0, 0, width, height); // Restore full viewport
-            renderer.autoClear = true; // Restore original state
+            renderer.setViewport(0, 0, width, height); 
+            renderer.autoClear = true; 
         }
     }));
 
     useEffect(() => {
       if (!container) return;
 
-      // --- Initialize Gizmo ---
       const scene = new THREE.Scene();
       const camera = new THREE.OrthographicCamera(-CUBE_SIZE, CUBE_SIZE, CUBE_SIZE, -CUBE_SIZE, 1, 100);
       camera.position.set(0, 0, 50);
       
-      // --- Create Cube Faces (6 planes) ---
       const faceMaterials = [
-        new THREE.MeshBasicMaterial({ color: AXIS_COLORS.x }), // Right (+X)
-        new THREE.MeshBasicMaterial({ color: AXIS_COLORS.x }), // Left (-X)
-        new THREE.MeshBasicMaterial({ color: AXIS_COLORS.y }), // Top (+Y)
-        new THREE.MeshBasicMaterial({ color: AXIS_COLORS.y }), // Bottom (-Y)
-        new THREE.MeshBasicMaterial({ color: AXIS_COLORS.z }), // Front (+Z)
-        new THREE.MeshBasicMaterial({ color: AXIS_COLORS.z }), // Back (-Z)
+        new THREE.MeshBasicMaterial({ map: createLabelTexture('X', AXIS_COLORS.x) }),  // +X
+        new THREE.MeshBasicMaterial({ map: createLabelTexture('-X', AXIS_COLORS.x) }), // -X
+        new THREE.MeshBasicMaterial({ map: createLabelTexture('Y', AXIS_COLORS.y) }),  // +Y
+        new THREE.MeshBasicMaterial({ map: createLabelTexture('-Y', AXIS_COLORS.y) }), // -Y
+        new THREE.MeshBasicMaterial({ map: createLabelTexture('Z', AXIS_COLORS.z) }),  // +Z
+        new THREE.MeshBasicMaterial({ map: createLabelTexture('-Z', AXIS_COLORS.z) }), // -Z
       ];
 
-      // --- Add edges for better visibility ---
       const geometry = new THREE.BoxGeometry(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE);
       const cube = new THREE.Mesh(geometry, faceMaterials);
-      const edges = new THREE.EdgesGeometry(geometry);
-      const lineMaterial = new THREE.LineBasicMaterial({ color: 0x000000, linewidth: 2 });
-      const edgeLines = new THREE.LineSegments(edges, lineMaterial);
-      cube.add(edgeLines);
 
-      // --- UserData for face identification ---
-      // Normals corresponding to camera directions
-      (cube.geometry.groups[0] as any).faceNormal = new THREE.Vector3(1, 0, 0);  // +X
-      (cube.geometry.groups[1] as any).faceNormal = new THREE.Vector3(-1, 0, 0); // -X
-      (cube.geometry.groups[2] as any).faceNormal = new THREE.Vector3(0, 1, 0);  // +Y
-      (cube.geometry.groups[3] as any).faceNormal = new THREE.Vector3(0, -1, 0); // -Y
-      (cube.geometry.groups[4] as any).faceNormal = new THREE.Vector3(0, 0, 1);  // +Z
-      (cube.geometry.groups[5] as any).faceNormal = new THREE.Vector3(0, 0, -1); // -Z
+      (geometry.groups[0] as any).faceNormal = new THREE.Vector3(1, 0, 0);  // +X
+      (geometry.groups[1] as any).faceNormal = new THREE.Vector3(-1, 0, 0); // -X
+      (geometry.groups[2] as any).faceNormal = new THREE.Vector3(0, 1, 0);  // +Y
+      (geometry.groups[3] as any).faceNormal = new THREE.Vector3(0, -1, 0); // -Y
+      (geometry.groups[4] as any).faceNormal = new THREE.Vector3(0, 0, 1);  // +Z
+      (geometry.groups[5] as any).faceNormal = new THREE.Vector3(0, 0, -1); // -Z
 
       scene.add(cube);
       
@@ -106,7 +124,6 @@ export const ViewGizmo = forwardRef<ViewGizmoRef, ViewGizmoProps>(
           previousMousePosition: { x: 0, y: 0 },
       };
 
-      // --- Event Handling ---
       const onMouseDown = (event: MouseEvent) => {
           if (!gizmoRef.current) return;
           const { right, top } = renderer.domElement.getBoundingClientRect();
@@ -145,12 +162,15 @@ export const ViewGizmo = forwardRef<ViewGizmoRef, ViewGizmoProps>(
           const deltaY = event.clientY - gizmoRef.current.previousMousePosition.y;
 
           const rotationSpeed = 0.005;
-          const axis = new THREE.Vector3(deltaY, deltaX, 0).normalize();
-          const angle = Math.sqrt(deltaX*deltaX + deltaY*deltaY) * rotationSpeed;
           
-          // We apply rotation to the camera position vector around the target
           const camPos = mainCamera.position.clone().sub(controls.target);
-          camPos.applyAxisAngle(axis, angle);
+          
+          const upVector = mainCamera.up.clone();
+          const rightVector = new THREE.Vector3().crossVectors(upVector, camPos.clone().normalize());
+
+          camPos.applyAxisAngle(upVector, deltaX * rotationSpeed);
+          camPos.applyAxisAngle(rightVector, deltaY * rotationSpeed);
+
           mainCamera.position.copy(controls.target.clone().add(camPos));
           
           mainCamera.lookAt(controls.target);
@@ -165,7 +185,6 @@ export const ViewGizmo = forwardRef<ViewGizmoRef, ViewGizmoProps>(
           const { right, top } = renderer.domElement.getBoundingClientRect();
 
           const mouse = new THREE.Vector2();
-          // Adjust mouse coords to be relative to the gizmo viewport
           mouse.x = ((event.clientX - (right - GIZMO_SIZE)) / GIZMO_SIZE) * 2 - 1;
           mouse.y = -((event.clientY - top) / GIZMO_SIZE) * 2 + 1;
 
@@ -176,7 +195,7 @@ export const ViewGizmo = forwardRef<ViewGizmoRef, ViewGizmoProps>(
               const intersection = intersects[0];
               if (intersection.face) {
                   const faceIndex = intersection.face.materialIndex;
-                  const targetNormal = (cube.geometry.groups[faceIndex] as any).faceNormal;
+                  const targetNormal = (geometry.groups[faceIndex] as any).faceNormal;
 
                   const distance = mainCamera.position.distanceTo(controls.target);
                   const newCamPos = controls.target.clone().add(targetNormal.clone().multiplyScalar(distance));
@@ -196,13 +215,16 @@ export const ViewGizmo = forwardRef<ViewGizmoRef, ViewGizmoProps>(
           container.removeEventListener('mousedown', onMouseDown, true);
           window.removeEventListener('mouseup', onMouseUp);
           window.removeEventListener('mousemove', onMouseMove);
-          // Clean up geometries and materials
           scene.traverse(object => {
               if (object instanceof THREE.Mesh) {
                   object.geometry.dispose();
                   if (Array.isArray(object.material)) {
-                      object.material.forEach(m => m.dispose());
+                      object.material.forEach(m => {
+                          m.map?.dispose();
+                          m.dispose();
+                      });
                   } else {
+                      object.material.map?.dispose();
                       object.material.dispose();
                   }
               }
@@ -211,7 +233,7 @@ export const ViewGizmo = forwardRef<ViewGizmoRef, ViewGizmoProps>(
 
     }, [renderer, mainCamera, controls, container]);
     
-    return null; // This component does not render any DOM element itself
+    return null;
   }
 )
 ViewGizmo.displayName = "ViewGizmo";
