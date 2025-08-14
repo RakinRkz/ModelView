@@ -7,26 +7,17 @@ import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Loader2 } from 'lucide-react';
-import type { LightingSuggestion } from '@/types';
-import { ViewGizmo } from './view-gizmo';
+import { ViewGizmo, type ViewGizmoRef } from './view-gizmo';
 
 interface ViewerProps {
   modelUrl: string | null;
   fileName: string;
-  lightingConfig: LightingSuggestion[] | null;
   onModelLoad: (model: THREE.Object3D) => void;
 }
 
-const lightMap: Record<string, typeof THREE.Light> = {
-  ambient: THREE.AmbientLight,
-  directional: THREE.DirectionalLight,
-  point: THREE.PointLight,
-  spot: THREE.SpotLight,
-  hemisphere: THREE.HemisphereLight,
-};
-
-export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: ViewerProps) {
+export function Viewer({ modelUrl, fileName, onModelLoad }: ViewerProps) {
   const mountRef = useRef<HTMLDivElement>(null);
+  const gizmoRef = useRef<ViewGizmoRef>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
@@ -71,14 +62,12 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
     scene.add(lightGroup);
 
     // Default lighting
-    if (!lightingConfig) {
-      const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
-      lightGroup.add(ambientLight);
-      const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
-      directionalLight.position.set(5, 5, 5);
-      directionalLight.castShadow = true;
-      lightGroup.add(directionalLight);
-    }
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+    lightGroup.add(ambientLight);
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+    directionalLight.position.set(5, 5, 5);
+    directionalLight.castShadow = true;
+    lightGroup.add(directionalLight);
     
     // Model Group
     const modelGroup = new THREE.Group();
@@ -107,6 +96,9 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
       grid.position.copy(gridCenter);
 
       renderer.render(scene, camera);
+
+      // Render gizmo on top
+      gizmoRef.current?.renderGizmo();
     };
     animate();
 
@@ -218,26 +210,6 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
         controls.update();
     }
 
-    // Update lighting
-    if (lightingConfig) {
-      while (lightGroup.children.length) {
-        const light = lightGroup.children[0];
-        lightGroup.remove(light);
-        if(light instanceof THREE.Light) light.dispose();
-      }
-      lightingConfig.forEach(config => {
-        const LightClass = lightMap[config.lightType.toLowerCase()];
-        if (LightClass) {
-          const light = new LightClass(new THREE.Color(config.color), config.intensity);
-          light.position.set(...config.position);
-          if (config.shadows && 'castShadow' in light) {
-            (light as THREE.DirectionalLight).castShadow = true;
-          }
-          lightGroup.add(light);
-        }
-      });
-    }
-
     // Invisible plane to receive shadows
     const floor = new THREE.Mesh(
         new THREE.PlaneGeometry(10000, 10000),
@@ -269,7 +241,7 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
       });
       renderer.dispose();
     };
-  }, [modelUrl, fileName, lightingConfig, onModelLoad]);
+  }, [modelUrl, fileName, onModelLoad]);
 
   return (
     <div className="relative h-full w-full bg-slate-100 dark:bg-slate-900">
@@ -292,6 +264,7 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
       <div ref={mountRef} className="h-full w-full" />
       {threeObjects && mountRef.current && (
         <ViewGizmo 
+          ref={gizmoRef}
           renderer={threeObjects.renderer}
           mainCamera={threeObjects.camera}
           controls={threeObjects.controls}
