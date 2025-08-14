@@ -189,15 +189,6 @@ export function Viewer({ modelUrl, fileName, onModelLoad }: ViewerProps) {
         controls.update();
     }
 
-    const floor = new THREE.Mesh(
-        new THREE.PlaneGeometry(10000, 10000),
-        new THREE.ShadowMaterial({ opacity: 0.3 })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    floor.position.y = -0.01;
-    scene.add(floor);
-
 
     return () => {
       window.removeEventListener('resize', handleResize);
