@@ -97,10 +97,12 @@ export const ViewGizmo = forwardRef<ViewGizmoRef, ViewGizmoProps>(
       const faceMaterials = [
         new THREE.MeshBasicMaterial({ map: createLabelTexture('X', AXIS_COLORS.x) }),  // +X
         new THREE.MeshBasicMaterial({ map: createLabelTexture('-X', AXIS_COLORS.x) }), // -X
-        new THREE.MeshBasicMaterial({ map: createLabelTexture('Y', AXIS_COLORS.y) }),  // +Y
-        new THREE.MeshBasicMaterial({ map: createLabelTexture('-Y', AXIS_COLORS.y) }), // -Y
+        
         new THREE.MeshBasicMaterial({ map: createLabelTexture('Z', AXIS_COLORS.z) }),  // +Z
         new THREE.MeshBasicMaterial({ map: createLabelTexture('-Z', AXIS_COLORS.z) }), // -Z
+
+        new THREE.MeshBasicMaterial({ map: createLabelTexture('Y', AXIS_COLORS.y) }),  // +Y
+        new THREE.MeshBasicMaterial({ map: createLabelTexture('-Y', AXIS_COLORS.y) }), // -Y
       ];
 
       const geometry = new THREE.BoxGeometry(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE);
