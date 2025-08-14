@@ -49,8 +49,8 @@ export const ViewGizmo = forwardRef<ViewGizmoRef, ViewGizmoProps>(
             renderer.autoClear = false;
             renderer.clearDepth(); // Clear depth buffer
             renderer.setScissorTest(true);
-            renderer.setScissor(width - GIZMO_SIZE, height - (container.clientHeight - GIZMO_SIZE), GIZMO_SIZE, GIZMO_SIZE);
-            renderer.setViewport(width - GIZMO_SIZE, height - (container.clientHeight - GIZMO_SIZE), GIZMO_SIZE, GIZMO_SIZE);
+            renderer.setScissor(width - GIZMO_SIZE, height - GIZMO_SIZE, GIZMO_SIZE, GIZMO_SIZE);
+            renderer.setViewport(width - GIZMO_SIZE, height - GIZMO_SIZE, GIZMO_SIZE, GIZMO_SIZE);
             
             renderer.render(gizmoScene, gizmoCamera);
             
@@ -109,13 +109,13 @@ export const ViewGizmo = forwardRef<ViewGizmoRef, ViewGizmoProps>(
       // --- Event Handling ---
       const onMouseDown = (event: MouseEvent) => {
           if (!gizmoRef.current) return;
-          const { right } = renderer.domElement.getBoundingClientRect();
+          const { right, top } = renderer.domElement.getBoundingClientRect();
 
           const isWithinGizmo = 
               event.clientX >= right - GIZMO_SIZE &&
               event.clientX <= right &&
-              event.clientY >= 0 &&
-              event.clientY <= GIZMO_SIZE;
+              event.clientY >= top &&
+              event.clientY <= top + GIZMO_SIZE;
 
           if (isWithinGizmo) {
               event.stopPropagation();
@@ -162,12 +162,12 @@ export const ViewGizmo = forwardRef<ViewGizmoRef, ViewGizmoProps>(
       const handleClick = (event: MouseEvent) => {
           if (!gizmoRef.current) return;
           const { raycaster, camera, cube } = gizmoRef.current;
-          const { right } = renderer.domElement.getBoundingClientRect();
+          const { right, top } = renderer.domElement.getBoundingClientRect();
 
           const mouse = new THREE.Vector2();
           // Adjust mouse coords to be relative to the gizmo viewport
           mouse.x = ((event.clientX - (right - GIZMO_SIZE)) / GIZMO_SIZE) * 2 - 1;
-          mouse.y = -((event.clientY - 0) / GIZMO_SIZE) * 2 + 1;
+          mouse.y = -((event.clientY - top) / GIZMO_SIZE) * 2 + 1;
 
           raycaster.setFromCamera(mouse, camera);
           const intersects = raycaster.intersectObject(cube);
