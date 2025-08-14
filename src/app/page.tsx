@@ -51,9 +51,7 @@ export default function Home() {
                 <SidebarContent>
                     <ControlsPanel 
                         onFileChange={handleFileChange}
-                        onLightingChange={setLightingConfig}
                         fileName={fileName}
-                        modelFile={modelFile}
                     />
                     <Separator />
                     <FileConversionPanel model={loadedModel} fileName={fileName} />
