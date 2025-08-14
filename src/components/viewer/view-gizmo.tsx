@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useImperativeHandle, useRef, forwardRef } from 'react';
@@ -95,14 +96,12 @@ export const ViewGizmo = forwardRef<ViewGizmoRef, ViewGizmoProps>(
       camera.position.set(0, 0, 50);
       
       const faceMaterials = [
-        new THREE.MeshBasicMaterial({ map: createLabelTexture('X', AXIS_COLORS.x) }),  // +X
-        new THREE.MeshBasicMaterial({ map: createLabelTexture('-X', AXIS_COLORS.x) }), // -X
-        
-        new THREE.MeshBasicMaterial({ map: createLabelTexture('Z', AXIS_COLORS.z) }),  // +Z
-        new THREE.MeshBasicMaterial({ map: createLabelTexture('-Z', AXIS_COLORS.z) }), // -Z
-
-        new THREE.MeshBasicMaterial({ map: createLabelTexture('Y', AXIS_COLORS.y) }),  // +Y
-        new THREE.MeshBasicMaterial({ map: createLabelTexture('-Y', AXIS_COLORS.y) }), // -Y
+        new THREE.MeshBasicMaterial({ map: createLabelTexture('X', AXIS_COLORS.x) }),   // +X
+        new THREE.MeshBasicMaterial({ map: createLabelTexture('-X', AXIS_COLORS.x) }),  // -X
+        new THREE.MeshBasicMaterial({ map: createLabelTexture('Y', AXIS_COLORS.y) }),   // +Y
+        new THREE.MeshBasicMaterial({ map: createLabelTexture('-Y', AXIS_COLORS.y) }),  // -Y
+        new THREE.MeshBasicMaterial({ map: createLabelTexture('Z', AXIS_COLORS.z) }),   // +Z
+        new THREE.MeshBasicMaterial({ map: createLabelTexture('-Z', AXIS_COLORS.z) }),  // -Z
       ];
 
       const geometry = new THREE.BoxGeometry(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE);
@@ -146,7 +145,7 @@ export const ViewGizmo = forwardRef<ViewGizmoRef, ViewGizmoProps>(
       
       const onMouseUp = (event: MouseEvent) => {
           if (!gizmoRef.current || !gizmoRef.current.isDragging) return;
-
+          
           const wasSimpleClick = 
               Math.abs(event.clientX - gizmoRef.current.previousMousePosition.x) < 5 &&
               Math.abs(event.clientY - gizmoRef.current.previousMousePosition.y) < 5;
