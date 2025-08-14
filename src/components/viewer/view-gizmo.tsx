@@ -106,6 +106,7 @@ export const ViewGizmo = forwardRef<ViewGizmoRef, ViewGizmoProps>(
       const geometry = new THREE.BoxGeometry(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE);
       const cube = new THREE.Mesh(geometry, faceMaterials);
 
+      // The order of faces in a BoxGeometry is: +X, -X, +Y, -Y, +Z, -Z
       (geometry.groups[0] as any).faceNormal = new THREE.Vector3(1, 0, 0);  // +X
       (geometry.groups[1] as any).faceNormal = new THREE.Vector3(-1, 0, 0); // -X
       (geometry.groups[2] as any).faceNormal = new THREE.Vector3(0, 1, 0);  // +Y
