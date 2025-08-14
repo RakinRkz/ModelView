@@ -39,7 +39,7 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
     scene.background = new THREE.Color(0xf0f2f5); // Match CSS background
 
     // Camera
-    const camera = new THREE.PerspectiveCamera(75, currentMount.clientWidth / currentMount.clientHeight, 0.1, 1000);
+    const camera = new THREE.PerspectiveCamera(75, currentMount.clientWidth / currentMount.clientHeight, 0.1, 10000);
     camera.position.z = 5;
     camera.position.y = 2;
 
@@ -72,11 +72,48 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
     // Model Group
     const modelGroup = new THREE.Group();
     scene.add(modelGroup);
+    
+    // Adaptive Grid
+    const gridGroup = new THREE.Group();
+    scene.add(gridGroup);
+    const grid1 = new THREE.GridHelper(100, 100, 0x888888, 0xdddddd);
+    const grid10 = new THREE.GridHelper(100, 10, 0x888888, 0xdddddd);
+    const grid100 = new THREE.GridHelper(1000, 10, 0x888888, 0xdddddd);
+    grid1.material.transparent = true;
+    grid10.material.transparent = true;
+    grid100.material.transparent = true;
+    grid10.scale.set(10, 10, 10);
+    grid100.scale.set(100, 100, 100);
+
+    gridGroup.add(grid1, grid10, grid100);
+
 
     // Animation loop
     const animate = () => {
       requestAnimationFrame(animate);
       controls.update();
+      
+      const dist = camera.position.distanceTo(controls.target);
+      const fadeStart = 0.5;
+      const fadeEnd = 1.0;
+
+      const scale1 = 1;
+      const scale10 = 10;
+      const scale100 = 100;
+      
+      const opacity1 = 1.0 - THREE.MathUtils.smoothstep(dist, scale10 * fadeStart, scale10 * fadeEnd);
+      (grid1.material as THREE.Material).opacity = opacity1;
+      grid1.visible = opacity1 > 0;
+
+      const opacity10 = THREE.MathUtils.smoothstep(dist, scale10 * fadeStart, scale10 * fadeEnd) * (1.0 - THREE.MathUtils.smoothstep(dist, scale100 * fadeStart, scale100 * fadeEnd));
+      (grid10.material as THREE.Material).opacity = opacity10;
+      grid10.visible = opacity10 > 0;
+      
+      const opacity100 = THREE.MathUtils.smoothstep(dist, scale100 * fadeStart, scale100 * fadeEnd);
+      (grid100.material as THREE.Material).opacity = opacity100;
+      grid100.visible = opacity100 > 0;
+
+
       renderer.render(scene, camera);
     };
     animate();
@@ -205,17 +242,14 @@ export function Viewer({ modelUrl, fileName, lightingConfig, onModelLoad }: View
       });
     }
 
-    // Reference Grid
-    const gridHelper = new THREE.GridHelper(100, 100);
-    scene.add(gridHelper);
-
     // Invisible plane to receive shadows
     const floor = new THREE.Mesh(
-        new THREE.PlaneGeometry(100, 100),
+        new THREE.PlaneGeometry(10000, 10000),
         new THREE.ShadowMaterial({ opacity: 0.3 })
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
+    floor.position.y = -0.01; // Avoid z-fighting with grid
     scene.add(floor);
 
 
