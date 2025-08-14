@@ -77,8 +77,12 @@ export const ViewGizmo = forwardRef<ViewGizmoRef, ViewGizmoProps>(
             renderer.autoClear = false;
             renderer.clearDepth();
             renderer.setScissorTest(true);
-            renderer.setScissor(width - GIZMO_SIZE, height - GIZMO_SIZE, GIZMO_SIZE, GIZMO_SIZE);
-            renderer.setViewport(width - GIZMO_SIZE, height - GIZMO_SIZE, GIZMO_SIZE, GIZMO_SIZE);
+            
+            const gizmoX = width - GIZMO_SIZE;
+            const gizmoY = height - GIZMO_SIZE;
+            
+            renderer.setScissor(gizmoX, gizmoY, GIZMO_SIZE, GIZMO_SIZE);
+            renderer.setViewport(gizmoX, gizmoY, GIZMO_SIZE, GIZMO_SIZE);
             
             renderer.render(gizmoScene, gizmoCamera);
             
